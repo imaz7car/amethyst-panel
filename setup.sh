@@ -112,7 +112,7 @@ const bcrypt = require('bcryptjs');
 const prisma = new PrismaClient();
 
 async function main() {
-    const existing = await prisma.user.findFirst({ where: { email: 'admin@amethyst.local' } });
+    const existing = await prisma.user.findFirst({ where: { email: 'admin@amethystmc.net' } });
     if (existing) {
         console.log('Admin user already exists');
         return;
@@ -122,13 +122,13 @@ async function main() {
     await prisma.user.create({
         data: {
             username: 'admin',
-            email: 'admin@amethyst.local',
+            email: 'admin@amethystmc.net',
             password: hashedPassword,
             role: 'ADMIN'
         }
     });
     console.log('Admin user created:');
-    console.log('  Email: admin@amethyst.local');
+    console.log('  Email: admin@amethystmc.net');
     console.log('  Password: admin123');
     console.log('  ⚠ Please change the password after first login!');
 }
@@ -164,7 +164,7 @@ echo "  npm run dev --workspace=@amethyst/api"
 echo "  npm run dev --workspace=@amethyst/web"
 echo ""
 echo "Default admin credentials:"
-echo "  Email: admin@amethyst.local"
+echo "  Email: admin@amethystmc.net"
 echo "  Password: admin123"
 echo ""
 echo -e "${YELLOW}⚠ Important: Change the admin password after first login!${NC}"
