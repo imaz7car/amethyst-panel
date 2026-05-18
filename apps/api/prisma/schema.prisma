@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  username  String   @unique
+  password  String
+  role      UserRole @default(USER)
+  apiKey    String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  servers   Server[]
+  auditLogs AuditLog[]
+  webhooks  Webhook[]
+
+  @@map("users")
+}
+
+model Node {
+  id          String    @id @default(uuid())
+  name        String
+  fqdn        String
+  port        Int       @default(8080)
+  token       String    @unique
+  isOnline    Boolean   @default(false)
+  lastSeenAt  DateTime?
+  memory      Int       @default(0)
+  memoryUsed  Int       @default(0)
+  disk        Int       @default(0)
+  diskUsed    Int       @default(0)
+  cpu         Int       @default(0)
+  cpuUsed     Float     @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  servers     Server[]
+
+  @@map("nodes")
+}
+
+model Server {
+  id            String       @id @default(uuid())
+  name          String
+  description   String?
+  status        ServerStatus @default(INSTALLING)
+  isInstalling  Boolean      @default(true)
+  
+  // Resource allocation
+  memory        Int          @default(1024)
+  cpu           Int          @default(100)
+  disk          Int          @default(5120)
+  
+  // Minecraft configuration
+  version       String
+  type          ServerType   @default(PAPER)
+  port          Int
+  containerId   String?
+  
+  // Paths
+  dataPath      String
+  
+  // External access
+  domain        String?
+  isPublic      Boolean      @default(false)
+  
+  // Player data (cached)
+  playerCount   Int          @default(0)
+  maxPlayers    Int          @default(20)
+  playerList    Json         @default("[]")
+  tps           Float        @default(20.0)
+  
+  // Plugin data (cached)
+  plugins       Json         @default("[]")
+  
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  // Relations
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  nodeId        String
+  node          Node         @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  
+  backups       Backup[]
+  auditLogs     AuditLog[]
+  schedules     Schedule[]
+  databases     Database[]
+
+  @@map("servers")
+}
+
+model Backup {
+  id          String   @id @default(uuid())
+  name        String
+  size        Int      @default(0)
+  path        String
+  isLocked    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  // Relations
+  serverId    String
+  server      Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@map("backups")
+}
+
+model Schedule {
+  id          String        @id @default(uuid())
+  name        String
+  cron        String
+  action      ScheduleAction
+  payload     Json?
+  isActive    Boolean       @default(true)
+  lastRunAt   DateTime?
+  nextRunAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations
+  serverId    String
+  server      Server        @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@map("schedules")
+}
+
+model Database {
+  id          String       @id @default(uuid())
+  name        String
+  type        DatabaseType @default(MYSQL)
+  host        String       @default("localhost")
+  port        Int
+  username    String
+  password    String
+  database    String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  serverId    String
+  server      Server       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@map("databases")
+}
+
+model Webhook {
+  id          String       @id @default(uuid())
+  name        String
+  url         String
+  secret      String
+  events      WebhookEvent[]
+  isActive    Boolean      @default(true)
+  lastTriggeredAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Relations
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("webhooks")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  action      String
+  details     Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  serverId    String?
+  server      Server?  @relation(fields: [serverId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+model Setting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("settings")
+}
+
+enum UserRole {
+  ADMIN
+  MODERATOR
+  USER
+}
+
+enum ServerStatus {
+  INSTALLING
+  OFFLINE
+  STARTING
+  RUNNING
+  STOPPING
+  ERROR
+  MAINTENANCE
+}
+
+enum ServerType {
+  VANILLA
+  PAPER
+  SPIGOT
+  BUKKIT
+  FORGE
+  FABRIC
+  PURPUR
+}
+
+enum ScheduleAction {
+  START
+  STOP
+  RESTART
+  BACKUP
+  COMMAND
+}
+
+enum DatabaseType {
+  MYSQL
+  POSTGRESQL
+  MONGODB
+  REDIS
+}
+
+enum WebhookEvent {
+  SERVER_CREATED
+  SERVER_STARTED
+  SERVER_STOPPED
+  SERVER_CRASHED
+  BACKUP_CREATED
+  BACKUP_FAILED
+  MAINTENANCE_STARTED
+  MAINTENANCE_ENDED
+  USER_REGISTERED
+}
